@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Financial Statement Sankey Analyzer</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/d3-sankey@0.12.3/dist/d3-sankey.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .upload-section {
+            padding: 40px;
+            text-align: center;
+            background: #f8f9fa;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 60px 40px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f4ff;
+        }
+
+        .upload-area.dragover {
+            background: #e8f0ff;
+            border-color: #764ba2;
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 4em;
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .upload-text {
+            font-size: 1.3em;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .upload-hint {
+            color: #666;
+            font-size: 0.95em;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.1em;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 20px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .results {
+            display: none;
+            padding: 40px;
+        }
+
+        .data-summary {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+        }
+
+        .data-summary h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.5em;
+        }
+
+        .warning-note {
+            background: #fff3cd;
+            color: #856404;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #ffc107;
+        }
+
+        .data-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .data-item {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .data-label {
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .data-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        #sankey-diagram {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .sankey-title {
+            text-align: center;
+            font-size: 1.8em;
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        .error {
+            display: none;
+            background: #fee;
+            color: #c33;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 40px;
+            border-left: 4px solid #c33;
+        }
+
+        .node rect {
+            cursor: pointer;
+            fill-opacity: 0.9;
+            shape-rendering: crispEdges;
+        }
+
+        .node rect:hover {
+            fill-opacity: 1;
+        }
+
+        .node text {
+            pointer-events: none;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .link {
+            fill: none;
+            stroke-opacity: 0.3;
+        }
+
+        .link:hover {
+            stroke-opacity: 0.6;
+        }
+
+        .reset-btn {
+            background: #6c757d;
+            margin-left: 10px;
+        }
+
+        .reset-btn:hover {
+            background: #5a6268;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📊 Financial Statement Analyzer</h1>
+            <p class="subtitle">Upload your PDF financial statement to visualize money flow with a Sankey diagram</p>
+        </header>
+
+        <div class="upload-section" id="uploadSection">
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📄</div>
+                <div class="upload-text">Drag & Drop your PDF here</div>
+                <div class="upload-hint">or click to browse</div>
+                <input type="file" id="fileInput" accept=".pdf">
+            </div>
+            <button class="btn" id="uploadBtn" disabled>Upload & Analyze</button>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Analyzing your financial statement...</p>
+        </div>
+
+        <div class="error" id="error"></div>
+
+        <div class="results" id="results">
+            <div class="data-summary">
+                <h3>📈 Extracted Financial Data</h3>
+                <div id="warningNote"></div>
+                <div id="financialSummary"></div>
+            </div>
+
+            <div class="sankey-title">💰 Money Flow Visualization</div>
+            <div id="sankey-diagram"></div>
+            
+            <div style="text-align: center; margin-top: 30px;">
+                <button class="btn reset-btn" id="resetBtn">Upload Another PDF</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const uploadSection = document.getElementById('uploadSection');
+        const loading = document.getElementById('loading');
+        const results = document.getElementById('results');
+        const error = document.getElementById('error');
+        const resetBtn = document.getElementById('resetBtn');
+
+        let selectedFile = null;
+
+        // Click to upload
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        // File selection
+        fileInput.addEventListener('change', (e) => {
+            selectedFile = e.target.files[0];
+            if (selectedFile) {
+                uploadArea.querySelector('.upload-text').textContent = selectedFile.name;
+                uploadBtn.disabled = false;
+            }
+        });
+
+        // Drag and drop
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0 && files[0].type === 'application/pdf') {
+                selectedFile = files[0];
+                fileInput.files = files;
+                uploadArea.querySelector('.upload-text').textContent = selectedFile.name;
+                uploadBtn.disabled = false;
+            }
+        });
+
+        // Upload button
+        uploadBtn.addEventListener('click', uploadAndAnalyze);
+
+        // Reset button
+        resetBtn.addEventListener('click', () => {
+            selectedFile = null;
+            fileInput.value = '';
+            uploadArea.querySelector('.upload-text').textContent = 'Drag & Drop your PDF here';
+            uploadBtn.disabled = true;
+            uploadSection.style.display = 'block';
+            loading.style.display = 'none';
+            results.style.display = 'none';
+            error.style.display = 'none';
+        });
+
+        async function uploadAndAnalyze() {
+            if (!selectedFile) return;
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            uploadSection.style.display = 'none';
+            loading.style.display = 'block';
+            error.style.display = 'none';
+
+            try {
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Upload failed');
+                }
+
+                loading.style.display = 'none';
+                results.style.display = 'block';
+
+                displayFinancialSummary(data.financial_data);
+                drawSankeyDiagram(data.sankey_data);
+
+            } catch (err) {
+                loading.style.display = 'none';
+                error.style.display = 'block';
+                error.textContent = 'Error: ' + err.message;
+            }
+        }
+
+        function formatCurrency(value) {
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(value);
+        }
+
+        function displayFinancialSummary(data) {
+            const summary = document.getElementById('financialSummary');
+            const warningNote = document.getElementById('warningNote');
+            
+            // Show warning if sample data
+            if (data.note) {
+                warningNote.innerHTML = `<div class="warning-note">⚠️ ${data.note}</div>`;
+            } else {
+                warningNote.innerHTML = '';
+            }
+            
+            let html = `
+                <div class="data-grid">
+                    <div class="data-item">
+                        <div class="data-label">Year</div>
+                        <div class="data-value">${data.year}</div>
+                    </div>
+                    <div class="data-item">
+                        <div class="data-label">Total Revenue</div>
+                        <div class="data-value">${formatCurrency(data.revenue)}</div>
+                    </div>
+                    <div class="data-item">
+                        <div class="data-label">Cost of Goods Sold</div>
+                        <div class="data-value">${formatCurrency(data.cogs)}</div>
+                    </div>
+                    <div class="data-item">
+                        <div class="data-label">Gross Profit</div>
+                        <div class="data-value">${formatCurrency(data.gross_profit)}</div>
+                    </div>
+            `;
+
+            if (Object.keys(data.operating_expenses).length > 0) {
+                for (const [category, amount] of Object.entries(data.operating_expenses)) {
+                    html += `
+                        <div class="data-item">
+                            <div class="data-label">${category}</div>
+                            <div class="data-value">${formatCurrency(amount)}</div>
+                        </div>
+                    `;
+                }
+            }
+
+            if (data.net_income > 0) {
+                html += `
+                    <div class="data-item">
+                        <div class="data-label">Net Income</div>
+                        <div class="data-value">${formatCurrency(data.net_income)}</div>
+                    </div>
+                `;
+            }
+
+            html += '</div>';
+            summary.innerHTML = html;
+        }
+
+        function drawSankeyDiagram(data) {
+            const container = document.getElementById('sankey-diagram');
+            container.innerHTML = '';
+
+            // Validate data
+            if (!data.nodes || data.nodes.length === 0 || !data.links || data.links.length === 0) {
+                container.innerHTML = '<p style="text-align: center; padding: 40px; color: #999;">No data available to create diagram</p>';
+                return;
+            }
+
+            const margin = {top: 10, right: 10, bottom: 10, left: 10};
+            const width = container.clientWidth - margin.left - margin.right;
+            const height = 600 - margin.top - margin.bottom;
+
+            const svg = d3.select('#sankey-diagram')
+                .append('svg')
+                .attr('width', width + margin.left + margin.right)
+                .attr('height', height + margin.top + margin.bottom)
+                .append('g')
+                .attr('transform', `translate(${margin.left},${margin.top})`);
+
+            const sankey = d3.sankey()
+                .nodeWidth(20)
+                .nodePadding(20)
+                .extent([[0, 0], [width, height]]);
+
+            const {nodes, links} = sankey({
+                nodes: data.nodes.map(d => Object.assign({}, d)),
+                links: data.links.map(d => Object.assign({}, d))
+            });
+
+            // Color scale
+            const color = d3.scaleOrdinal(d3.schemeCategory10);
+
+            // Links
+            svg.append('g')
+                .selectAll('path')
+                .data(links)
+                .join('path')
+                .attr('class', 'link')
+                .attr('d', d3.sankeyLinkHorizontal())
+                .attr('stroke', d => color(d.source.name))
+                .attr('stroke-width', d => Math.max(1, d.width))
+                .append('title')
+                .text(d => `${d.source.name} → ${d.target.name}\n${formatCurrency(d.value)}`);
+
+            // Nodes
+            const node = svg.append('g')
+                .selectAll('g')
+                .data(nodes)
+                .join('g')
+                .attr('class', 'node');
+
+            node.append('rect')
+                .attr('x', d => d.x0)
+                .attr('y', d => d.y0)
+                .attr('height', d => d.y1 - d.y0)
+                .attr('width', d => d.x1 - d.x0)
+                .attr('fill', d => color(d.name))
+                .append('title')
+                .text(d => `${d.name}\n${formatCurrency(d.value)}`);
+
+            node.append('text')
+                .attr('x', d => d.x0 < width / 2 ? d.x1 + 6 : d.x0 - 6)
+                .attr('y', d => (d.y1 + d.y0) / 2)
+                .attr('dy', '0.35em')
+                .attr('text-anchor', d => d.x0 < width / 2 ? 'start' : 'end')
+                .text(d => d.name)
+                .append('tspan')
+                .attr('x', d => d.x0 < width / 2 ? d.x1 + 6 : d.x0 - 6)
+                .attr('dy', '1.2em')
+                .style('fill', '#666')
+                .style('font-size', '11px')
+                .text(d => formatCurrency(d.value));
+        }
+    </script>
+</body>
+</html>
